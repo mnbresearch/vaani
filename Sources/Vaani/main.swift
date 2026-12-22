@@ -19,6 +19,26 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+// `Vaani island-demo`: cycles the notch indicator through its states.
+if args.count >= 2, args[1] == "island-demo" {
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let o = Overlay()
+        let steps: [(Double, () -> Void)] = [
+            (0.0, { o.show(.listening("Listening · 💅 Gen Z")) }),
+            (4.0, { o.show(.listening("Locked · tap ⌥ to stop")) }),
+            (8.0, { o.show(.working("Writing with AI…")) }),
+            (12.0, { o.show(.message("AI unavailable, typed plain text. The API key was rejected (401).")) }),
+            (16.5, { exit(0) }),
+        ]
+        for (t, f) in steps { DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: f) }
+        var k = 0.0
+        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in k += 0.05; o.setLevel(Float(0.5 + 0.45 * sin(k * 7))) }
+        app.run()
+    }
+}
+
 if args.count >= 2, args[1] == "flowchart-page" {
     let code = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
     print(MainActor.assumeIsolated { FlowchartWindow.page(for: code) })

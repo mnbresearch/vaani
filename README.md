@@ -26,6 +26,16 @@ Add your own Grok (or any OpenAI-compatible) API key to unlock AI styles: Gen Z,
 2. Talk. A small pill at the bottom of the screen shows it's listening.
 3. Let go. Vaani cleans up what you said and pastes it into the app you're in: Mail, Slack, Notes, a browser, a code editor or a terminal.
 
+## Lives in the notch
+
+On a MacBook with a notch, Vaani grows out of it while you talk: a live sound meter to the left of the camera, the status to the right, and your style or a hint underneath. On other screens the same island hangs from the top centre.
+
+<p align="center">
+  <img src="docs/notch-listening.png" width="520" alt="Vaani's island under the MacBook notch: gradient sound bars on the left, Listening on the right, and the Gen Z style shown underneath.">
+  <br>
+  <img src="docs/notch-handsfree.png" width="520" alt="Hands-free mode: a red dot and Hands-free on the right, and a hint to tap Option to stop.">
+</p>
+
 ## Features
 
 | | |
@@ -42,6 +52,7 @@ Add your own Grok (or any OpenAI-compatible) API key to unlock AI styles: Gen Z,
 | **AI styles + Edit Mode** | Optional, with your own Grok or OpenAI-compatible key: Gen Z, Hinglish, email, bullets, flowcharts, "make this shorter" on selected text. |
 | **Recent history** | Your last 50 dictations, kept only on this Mac, one click to copy. Can be turned off. |
 | **Hands-free** | Double-tap the key to keep listening without holding it; tap once more to stop. |
+| **Notch indicator** | A black island grows out of the notch while you speak, with a live meter, the style and hints. It never takes focus. |
 | **Starts fast** | The speech session is prepared before you press the key, and audio from the first moment is buffered, so the first word isn't cut off. |
 
 ## AI styles (optional, bring your own key)

@@ -2,6 +2,7 @@
 
 ## 0.2.0 (2026-12-22)
 
+- Notch indicator: a black island grows out of the MacBook notch with a gradient sound meter, status, and style or hint underneath; it hangs from the top centre on screens without a notch.
 - AI styles with your own key: Clean, Professional, Friendly, Gen Z, Hinglish, Translate to English, Bullet points, Email, AI prompt, Flowchart.
 - xAI Grok support (Responses API, `grok-4.3` by default) and any OpenAI-compatible provider (OpenAI, Groq, Ollama, LM Studio).
 - Optional cloud speech-to-text (Grok `grok-voice-transcribe-2.0` or Whisper) for better Hindi and Hinglish.
