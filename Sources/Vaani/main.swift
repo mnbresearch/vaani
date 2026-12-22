@@ -1,10 +1,12 @@
 import AppKit
 import AVFoundation
+import SwiftUI
 import VaaniCore
 
 // Command-line modes, for testing without the microphone:
 //   Vaani transcribe <audio file> [locale] [--style genZ] [--provider xai|openAICompatible]
 //                    [--base URL] [--model ID] [--cloud-stt]
+//   Vaani setup-demo [all-set]
 //   Vaani flowchart-page [--theme vaani|classic|dark|forest|neutral] [--font ID] [--hand-drawn] < code.txt
 // The API key comes from the VAANI_API_KEY environment variable, never an argument.
 let args = CommandLine.arguments
@@ -35,6 +37,36 @@ if args.count >= 2, args[1] == "island-demo" {
         for (t, f) in steps { DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: f) }
         var k = 0.0
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in k += 0.05; o.setLevel(Float(0.5 + 0.45 * sin(k * 7))) }
+        app.run()
+    }
+}
+
+// `Vaani setup-demo [all-set]`: shows the first-run window with the real
+// permission state (or every check ticked) and prints its frame for screenshots.
+if args.count >= 2, args[1] == "setup-demo" {
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let status = SetupStatus()
+        let all = args.contains("all-set")
+        status.microphone = all || AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        status.accessibility = all || AXIsProcessTrusted()
+        status.modelReady = all
+        status.modelNote = all ? "Ready · SpeechAnalyzer, on this Mac" : "Getting the speech model ready…"
+        let w = NSWindow(contentViewController: NSHostingController(rootView: WelcomeView(
+            status: status, openMicrophone: {}, openAccessibility: {}, openSettings: {}, done: { exit(0) })))
+        w.title = "Set up Vaani"
+        w.styleMask = [.titled, .closable]
+        w.center()
+        if let x = option("--x").flatMap(Double.init) { w.setFrameOrigin(NSPoint(x: x, y: w.frame.minY)) }
+        w.makeKeyAndOrderFront(nil)
+        app.activate(ignoringOtherApps: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            let f = w.frame, h = NSScreen.main?.frame.height ?? 0
+            print("frame \(Int(f.minX)),\(Int(h - f.maxY)),\(Int(f.width)),\(Int(f.height))")
+            fflush(stdout)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { exit(0) }
         app.run()
     }
 }

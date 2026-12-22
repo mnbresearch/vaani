@@ -95,6 +95,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var diagramFont = "system-rounded"
     public var diagramTheme: DiagramTheme = .vaani
     public var diagramHandDrawn = false
+    /// Whether the first-run setup window has been shown.
+    public var setupShown = false
 
     public init() {}
 
@@ -147,6 +149,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         diagramFont = (try? c.decode(String.self, forKey: .diagramFont)) ?? d.diagramFont
         diagramTheme = (try? c.decode(DiagramTheme.self, forKey: .diagramTheme)) ?? d.diagramTheme
         diagramHandDrawn = (try? c.decode(Bool.self, forKey: .diagramHandDrawn)) ?? d.diagramHandDrawn
+        setupShown = (try? c.decode(Bool.self, forKey: .setupShown)) ?? d.setupShown
     }
 
     public func providerConfig(apiKey: String) -> ProviderConfig {

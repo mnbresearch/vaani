@@ -209,7 +209,7 @@ private func stubbedSession() -> URLSession {
     let data = try JSONEncoder().encode(p)
     #expect(try JSONDecoder().decode(Preferences.self, from: data).appStyles == p.appStyles)
     let v1 = try JSONDecoder().decode(Preferences.self, from: Data(#"{"triggerKey":"fn","style":"notAStyle"}"#.utf8))
-    #expect(v1.triggerKey == .fn && v1.style == .exact && v1.transcription == .onDevice && v1.editMode)
+    #expect(v1.triggerKey == .fn && v1.style == .exact && v1.transcription == .onDevice && v1.editMode && !v1.setupShown)
 }
 
 @Test func fontsAreSafeInCSSAndHTML() {

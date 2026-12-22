@@ -19,6 +19,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var hotkey: HotkeyMonitor!
     private var engine: SpeechEngine!
     private var settingsWindow: NSWindow?
+    private var welcomeWindow: NSWindow?
+    private let setup = SetupStatus()
+    private var setupTimer: Timer?
+    private var engineReady = false
 
     private enum Phase { case starting, ready, recording, working, failed(String) }
     private var phase: Phase = .starting { didSet { refreshIcon() } }
@@ -87,6 +91,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         startHotkey()
+        if !settings.setupShown || !hotkeyActive { openWelcome() }
         await prepareEngine()
     }
 
@@ -110,10 +115,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         phase = .starting
         do {
             try await engine.prepare { [weak self] p in
-                Task { @MainActor in self?.statusItem.button?.toolTip = "Downloading speech model… \(Int(p * 100))%" }
+                Task { @MainActor in
+                    self?.statusItem.button?.toolTip = "Downloading speech model… \(Int(p * 100))%"
+                    self?.setup.modelNote = "Downloading the speech model… \(Int(p * 100))%"
+                }
             }
+            engineReady = true
             phase = .ready
         } catch {
+            setup.modelNote = error.localizedDescription
             phase = .failed(error.localizedDescription)
         }
     }
@@ -392,6 +402,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(disabled("\(history.wordCount) words in recent history · about \(Int(minutes.rounded())) min of typing at 40 wpm"))
         }
         menu.addItem(.separator())
+        menu.addItem(item("Setup & practice…", #selector(openWelcome)))
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         menu.addItem(item("About Vaani", #selector(about)))
         menu.addItem(item("Quit Vaani", #selector(quit), key: "q"))
@@ -454,6 +465,54 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.center()
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: first-run setup
+
+    private func refreshSetup() {
+        setup.microphone = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        setup.accessibility = TextInserter.hasAccessibility
+        setup.modelReady = engineReady
+        if engineReady { setup.modelNote = "Ready · \(engine.engineName), on this Mac" }
+        setup.keyLabel = settings.triggerKey.label
+        setup.holdToTalk = settings.triggerMode == .hold
+        setup.hasAIKey = !apiKey.isEmpty
+    }
+
+    @objc private func openWelcome() {
+        refreshSetup()
+        if welcomeWindow == nil {
+            let view = WelcomeView(
+                status: setup,
+                openMicrophone: {
+                    Task { @MainActor in
+                        if !(await AudioRecorder.requestPermission()) {
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+                        }
+                    }
+                },
+                openAccessibility: { [weak self] in self?.openAccessibility() },
+                openSettings: { [weak self] in self?.openSettings() },
+                done: { [weak self] in self?.closeWelcome() })
+            let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+            w.title = "Set up Vaani"
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            welcomeWindow = w
+        }
+        setupTimer?.invalidate()
+        setupTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshSetup() }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        welcomeWindow?.center()
+        welcomeWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func closeWelcome() {
+        setupTimer?.invalidate(); setupTimer = nil
+        welcomeWindow?.close()
+        if !store.settings.setupShown { store.settings.setupShown = true }
     }
 
     @objc private func about() {
