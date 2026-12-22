@@ -4,7 +4,7 @@ import AppKit
 /// with a live level meter. It never takes focus, so typing goes on landing
 /// in the app you were using.
 final class Overlay {
-    enum State { case listening, working, message(String) }
+    enum State { case listening(String), working(String), message(String) }
 
     private let panel: NSPanel
     private let label = NSTextField(labelWithString: "")
@@ -42,11 +42,12 @@ final class Overlay {
     func show(_ state: State) {
         hideWork?.cancel()
         switch state {
-        case .listening: label.stringValue = "Listening…"; meter.isHidden = false; meter.level = 0
-        case .working: label.stringValue = "Writing…"; meter.isHidden = false; meter.level = 0
+        case .listening(let t): label.stringValue = t; meter.isHidden = false; meter.level = 0
+        case .working(let t): label.stringValue = t; meter.isHidden = false; meter.level = 0
         case .message(let m): label.stringValue = m; meter.isHidden = true
         }
-        let width: CGFloat = meter.isHidden ? min(420, max(180, label.intrinsicContentSize.width + 40)) : 220
+        let textW = label.intrinsicContentSize.width
+        let width: CGFloat = meter.isHidden ? min(460, max(180, textW + 40)) : min(460, max(220, textW + 86))
         label.frame.origin.x = meter.isHidden ? 20 : 70
         label.frame.size.width = width - label.frame.origin.x - 12
         position(width: width)

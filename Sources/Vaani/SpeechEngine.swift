@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import Speech
+import VaaniCore
 
 /// One dictation session: feed it microphone buffers, then ask for the text.
 protocol DictationSession: AnyObject {
@@ -32,6 +33,8 @@ enum EngineError: LocalizedError {
 final class SpeechEngine {
     var localeIdentifier: String
     var vocabulary: [String]
+    /// Set when the user picked cloud transcription and added a key.
+    var cloudClient: AIClient?
     private var prepared: DictationSession?
 
     init(localeIdentifier: String, vocabulary: [String]) {
@@ -40,6 +43,7 @@ final class SpeechEngine {
     }
 
     var engineName: String {
+        if let c = cloudClient { return "\(c.config.kind.label) speech-to-text (\(c.config.transcriptionModel))" }
         if #available(macOS 26, *) { return "Apple SpeechAnalyzer (on-device)" }
         return "Apple Speech (on-device)"
     }
@@ -60,12 +64,14 @@ final class SpeechEngine {
         prepared?.cancel()
         prepared = nil
         let s = try await makeSession(progress: progress)
-        if Self.canPrewarm { prepared = s } else { s.cancel() }   // the check alone proves the setup works
+        if canPrewarm { prepared = s } else { s.cancel() }   // the check alone proves the setup works
     }
 
     /// SpeechAnalyzer sessions can wait idle; the older recogniser times out
     /// after about a minute of silence, so it gets a fresh session each time.
-    private static var canPrewarm: Bool {
+    private var canPrewarm: Bool { cloudClient == nil && Self.analyzerAvailable }
+
+    private static var analyzerAvailable: Bool {
         if #available(macOS 26, *) { return true }
         return false
     }
@@ -80,7 +86,7 @@ final class SpeechEngine {
         } else {
             s = try await makeSession(progress: nil)
         }
-        if Self.canPrewarm {
+        if canPrewarm {
             Task { [weak self] in
                 guard let self else { return }
                 if self.prepared == nil { self.prepared = try? await self.makeSession(progress: nil) }
@@ -90,6 +96,7 @@ final class SpeechEngine {
     }
 
     private func makeSession(progress: ((Double) -> Void)?) async throws -> DictationSession {
+        if let c = cloudClient { return CloudSession(client: c, localeIdentifier: localeIdentifier) }
         let locale = Locale(identifier: localeIdentifier)
         if #available(macOS 26, *) {
             return try await AnalyzerSession.make(locale: locale, vocabulary: vocabulary, progress: progress)

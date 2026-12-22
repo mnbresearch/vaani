@@ -29,6 +29,21 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var hotkeyActive = false
     private var permissionTimer: Timer?
 
+    // Per-dictation state, fixed when the key goes down.
+    private var activeStyle: WritingStyle = .exact
+    private var editSelection: String?
+    private var fieldContext: String?
+    private var aiNote: String?
+    private var locked = false
+    private var taps = DoubleTapDetector()
+    private var lastFlowchart: String?
+
+    private var apiKey: String { Keychain.read(account: settings.aiProvider.rawValue) }
+    private var aiClient: AIClient? {
+        let key = apiKey
+        return key.isEmpty ? nil : AIClient(config: settings.providerConfig(apiKey: key))
+    }
+
     func applicationDidFinishLaunching(_ note: Notification) {
         if let data = try? Data(contentsOf: historyURL), let h = try? JSONDecoder().decode(History.self, from: data) {
             history = h
@@ -45,6 +60,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hotkey.onRelease = { [weak self] in self?.keyUp() }
         hotkey.onChord = { [weak self] in self?.chord() }
         store.onChange = { [weak self] s in self?.apply(s) }
+        store.readKey = { Keychain.read(account: $0.rawValue) }
+        store.writeKey = { key, kind in Keychain.write(key, account: kind.rawValue) }
+        engine.cloudClient = settings.transcription == .cloud ? aiClient : nil
 
         Task { await startUp() }
     }
@@ -94,9 +112,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             hotkey.key = s.triggerKey
             if hotkeyActive { hotkeyActive = hotkey.start() }
         }
-        if engine.localeIdentifier != s.localeIdentifier || engine.vocabulary != s.vocabulary {
+        let cloud = s.transcription == .cloud ? aiClient : nil
+        if engine.localeIdentifier != s.localeIdentifier || engine.vocabulary != s.vocabulary
+            || engine.cloudClient?.config != cloud?.config {
             engine.localeIdentifier = s.localeIdentifier
             engine.vocabulary = s.vocabulary
+            engine.cloudClient = cloud
             Task { await prepareEngine() }
         }
         if !s.keepHistory { history.clear(); saveHistory() }
@@ -109,18 +130,29 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func keyDown() {
         switch settings.triggerMode {
-        case .hold: begin()
-        case .toggle: isRecording ? end() : begin()
+        case .toggle:
+            isRecording ? end() : begin()
+        case .hold:
+            if locked { locked = false; end(); return }       // tap to stop a locked dictation
+            let double = settings.doubleTapLock && taps.press(at: Date())
+            begin()
+            if double, isRecording {
+                locked = true
+                overlay.show(.listening("Locked · tap \(settings.triggerKey.shortLabel) to stop"))
+            }
         }
     }
 
     private func keyUp() {
-        if settings.triggerMode == .hold { end() }
+        guard settings.triggerMode == .hold else { return }
+        taps.release(at: Date())
+        if locked { return }
+        end()
     }
 
     /// The trigger key was used as part of a shortcut: throw the recording away.
     private func chord() {
-        guard isRecording, settings.triggerMode == .hold else { return }
+        guard isRecording, settings.triggerMode == .hold, !locked else { return }
         abandon()
     }
 
@@ -133,6 +165,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         targetApp = NSWorkspace.shared.frontmostApplication
         startedAt = Date()
+        // Decide style, Edit Mode and context now, while the user's field still has focus.
+        let hasKey = !apiKey.isEmpty
+        let wanted = settings.style(forApp: targetApp?.bundleIdentifier)
+        activeStyle = wanted.usesAI && !hasKey ? .exact : wanted
+        aiNote = wanted.usesAI && !hasKey ? "Add an API key in Settings → AI to use \(wanted.label)" : nil
+        editSelection = settings.editMode && hasKey ? FocusContext.selectedText() : nil
+        fieldContext = settings.useContext && activeStyle.usesAI && editSelection == nil ? FocusContext.textBeforeCursor() : nil
         router.reset()
         let router = self.router
         recorder.onBuffer = { buffer in router.push(buffer) }
@@ -143,7 +182,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         phase = .recording
         if settings.playSounds { NSSound(named: "Tink")?.play() }
-        overlay.show(.listening)
+        overlay.show(.listening(editSelection != nil ? "Say how to change the selection…"
+                                : "Listening · \(activeStyle.emoji) \(activeStyle == .exact ? "Exact" : activeStyle.label)"))
         Task {
             do {
                 let s = try await engine.takeSession()
@@ -163,8 +203,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard isRecording else { return }
         recorder.stop()
         if Date().timeIntervalSince(startedAt) < 0.3 { abandon(); return }   // a tap, not speech
+        locked = false
         phase = .working
-        overlay.show(.working)
+        overlay.show(.working(editSelection != nil || activeStyle.usesAI ? "Writing with AI…" : "Writing…"))
         if settings.playSounds { NSSound(named: "Pop")?.play() }
         Task {
             // The session may still be warming up if the dictation was very short.
@@ -182,19 +223,70 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func finishWith(_ raw: String?) {
-        phase = .ready
         router.reset()
-        let text = TextProcessor.process(raw ?? "", options: settings.processing)
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let local = TextProcessor.process(raw ?? "", options: settings.processing)
+        let spoken = local.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !spoken.isEmpty else {
+            phase = .ready
             overlay.show(.message("Didn't catch that"))
             return
         }
-        overlay.hide()
+        let style = activeStyle
+        let selection = editSelection
+        let context = fieldContext
+        guard selection != nil || style.usesAI, let client = aiClient else {
+            phase = .ready
+            deliver(local, style: .exact)
+            return
+        }
+        Task {
+            do {
+                let out: String
+                if let selection {
+                    out = try await client.complete(system: AIPrompt.editSystem,
+                                                    user: AIPrompt.editUser(instruction: spoken, selection: selection))
+                } else {
+                    out = try await client.complete(
+                        system: AIPrompt.system(style: style, vocabulary: settings.vocabulary,
+                                                customInstructions: settings.customInstructions),
+                        user: AIPrompt.user(transcript: spoken, context: context))
+                }
+                phase = .ready
+                let clean = AIPrompt.sanitize(out, style: style)
+                guard !clean.isEmpty else { overlay.show(.message("Didn't catch that")); return }
+                deliver(selection != nil ? clean : withSpacing(clean, style: style), style: style)
+            } catch {
+                phase = .ready
+                if selection != nil {
+                    // Never paste the spoken instruction over the user's selection.
+                    overlay.show(.message("Edit failed: \(error.localizedDescription)"))
+                } else {
+                    deliver(local, style: .exact)
+                    overlay.show(.message("AI unavailable, typed plain text. \(error.localizedDescription)"))
+                }
+            }
+        }
+    }
+
+    /// Short styles flow into a sentence, so they get a trailing space;
+    /// block styles (lists, emails, diagrams) don't.
+    private func withSpacing(_ text: String, style: WritingStyle) -> String {
+        let block: Set<WritingStyle> = [.bullets, .email, .prompt, .flowchart]
+        return block.contains(style) || !settings.processing.trailingSpace ? text : text + " "
+    }
+
+    private func deliver(_ text: String, style: WritingStyle) {
+        if let note = aiNote { overlay.show(.message(note)) } else { overlay.hide() }
         // Make sure the paste lands where the user was typing.
         if let app = targetApp, app != NSWorkspace.shared.frontmostApplication { app.activate() }
         TextInserter.insert(text, restoreClipboard: settings.restoreClipboard)
+        if style == .flowchart, AIPrompt.isMermaid(text) {
+            lastFlowchart = text
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { FlowchartWindow.shared.show(text) }
+        }
         if settings.keepHistory {
-            history.add(HistoryEntry(text: text.trimmingCharacters(in: .whitespacesAndNewlines), appName: targetApp?.localizedName))
+            history.add(HistoryEntry(text: text.trimmingCharacters(in: .whitespacesAndNewlines),
+                                     appName: targetApp?.localizedName, style: style))
             saveHistory()
         }
     }
@@ -204,6 +296,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         router.session?.cancel()
         router.reset()
         overlay.hide()
+        locked = false
         if isRecording { phase = .ready }
     }
 
@@ -235,6 +328,27 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item("Allow Accessibility access…", #selector(openAccessibility)))
         }
         menu.addItem(.separator())
+
+        let styleItem = NSMenuItem(title: "Style: \(settings.style.emoji) \(settings.style.label)", action: nil, keyEquivalent: "")
+        let styles = NSMenu()
+        let hasKey = !apiKey.isEmpty
+        for st in WritingStyle.allCases {
+            let it = item("\(st.emoji)  \(st.label)", #selector(pickStyle(_:)))
+            it.representedObject = st.rawValue
+            it.state = st == settings.style ? .on : .off
+            it.toolTip = st.blurb
+            if st.usesAI && !hasKey { it.isEnabled = false }
+            styles.addItem(it)
+        }
+        if !hasKey {
+            styles.addItem(.separator())
+            styles.addItem(item("Add an API key to unlock AI styles…", #selector(openSettings)))
+        }
+        styleItem.submenu = styles
+        menu.addItem(styleItem)
+        if let fc = lastFlowchart, !fc.isEmpty {
+            menu.addItem(item("Show last flowchart", #selector(showFlowchart)))
+        }
 
         let recent = NSMenuItem(title: "Recent dictations", action: nil, keyEquivalent: "")
         let sub = NSMenu()
@@ -269,7 +383,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .working: return "Writing…"
         case .failed(let why): return why
         case .ready:
-            let how = settings.triggerMode == .hold ? "Hold" : "Tap"
+            let how = settings.triggerMode == .hold ? (settings.doubleTapLock ? "Hold (or double-tap)" : "Hold") : "Tap"
             return hotkeyActive ? "\(how) \(settings.triggerKey.label) to dictate" : "Needs Accessibility access to hear the key"
         }
     }
@@ -290,6 +404,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard history.entries.indices.contains(sender.tag) else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(history.entries[sender.tag].text, forType: .string)
+    }
+
+    @objc private func pickStyle(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let st = WritingStyle(rawValue: raw) else { return }
+        store.settings.style = st
+    }
+
+    @objc private func showFlowchart() {
+        if let fc = lastFlowchart { FlowchartWindow.shared.show(fc) }
     }
 
     @objc private func clearHistory() { history.clear(); saveHistory() }

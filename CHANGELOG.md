@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 (2026-12-22)
+
+- AI styles with your own key: Clean, Professional, Friendly, Gen Z, Hinglish, Translate to English, Bullet points, Email, AI prompt, Flowchart.
+- xAI Grok support (Responses API, `grok-4.3` by default) and any OpenAI-compatible provider (OpenAI, Groq, Ollama, LM Studio).
+- Optional cloud speech-to-text (Grok `grok-voice-transcribe-2.0` or Whisper) for better Hindi and Hinglish.
+- Edit Mode: select text, hold the key, say how to change it.
+- Per-app styles, custom preferences for every AI style, optional context from the text around the cursor.
+- Double-tap to dictate hands-free.
+- Flowchart preview window (Mermaid pinned with an integrity hash), Save SVG, Open in Mermaid Live.
+- API keys stored in the macOS Keychain. If the AI fails, plain text is typed instead.
+
 ## 0.1.0 (2026-12-22)
 
 First release.

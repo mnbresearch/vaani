@@ -14,6 +14,14 @@ public enum TriggerKey: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    public var shortLabel: String {
+        switch self {
+        case .rightOption: return "⌥"
+        case .rightCommand: return "⌘"
+        case .fn: return "Fn"
+        }
+    }
+
     /// macOS virtual key codes for the key's flagsChanged events.
     public var keyCode: UInt16 {
         switch self {
@@ -31,6 +39,21 @@ public enum TriggerMode: String, Codable, CaseIterable, Sendable {
     case toggle
 }
 
+public enum TranscriptionSource: String, Codable, CaseIterable, Sendable {
+    /// Apple's model on this Mac. Audio never leaves it.
+    case onDevice
+    /// The AI provider's speech-to-text (Grok or Whisper). Better for Hindi
+    /// and Hinglish; audio is sent to the provider.
+    case cloud
+
+    public var label: String {
+        switch self {
+        case .onDevice: return "On this Mac (private)"
+        case .cloud: return "AI provider (better for Hindi and Hinglish)"
+        }
+    }
+}
+
 public struct Preferences: Codable, Equatable, Sendable {
     public var triggerKey: TriggerKey = .rightOption
     public var triggerMode: TriggerMode = .hold
@@ -44,7 +67,31 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var restoreClipboard = true
     public var playSounds = true
 
+    // AI (all optional; off until the user adds a key and picks a style)
+    public var style: WritingStyle = .exact
+    /// Bundle id -> style, e.g. "com.apple.mail": .professional
+    public var appStyles: [String: WritingStyle] = [:]
+    public var aiProvider: ProviderKind = .xai
+    public var aiBaseURL = ""
+    public var aiModel = ""
+    public var customInstructions = ""
+    /// Send the text around the cursor to the AI for spelling and tone.
+    public var useContext = false
+    /// Select text, hold the key and say "make this shorter".
+    public var editMode = true
+    /// Double-tap the key to keep recording hands-free; tap again to stop.
+    public var doubleTapLock = true
+    /// Where speech becomes text.
+    public var transcription: TranscriptionSource = .onDevice
+    public var transcriptionModel = ""
+
     public init() {}
+
+    /// The style for the app the user is typing in.
+    public func style(forApp bundleID: String?) -> WritingStyle {
+        if let id = bundleID, let s = appStyles[id] { return s }
+        return style
+    }
 
     public static func load(from url: URL) -> Preferences {
         guard let data = try? Data(contentsOf: url),
@@ -72,6 +119,22 @@ public struct Preferences: Codable, Equatable, Sendable {
         keepHistory = (try? c.decode(Bool.self, forKey: .keepHistory)) ?? d.keepHistory
         restoreClipboard = (try? c.decode(Bool.self, forKey: .restoreClipboard)) ?? d.restoreClipboard
         playSounds = (try? c.decode(Bool.self, forKey: .playSounds)) ?? d.playSounds
+        style = (try? c.decode(WritingStyle.self, forKey: .style)) ?? d.style
+        appStyles = (try? c.decode([String: WritingStyle].self, forKey: .appStyles)) ?? d.appStyles
+        aiProvider = (try? c.decode(ProviderKind.self, forKey: .aiProvider)) ?? d.aiProvider
+        aiBaseURL = (try? c.decode(String.self, forKey: .aiBaseURL)) ?? d.aiBaseURL
+        aiModel = (try? c.decode(String.self, forKey: .aiModel)) ?? d.aiModel
+        customInstructions = (try? c.decode(String.self, forKey: .customInstructions)) ?? d.customInstructions
+        useContext = (try? c.decode(Bool.self, forKey: .useContext)) ?? d.useContext
+        editMode = (try? c.decode(Bool.self, forKey: .editMode)) ?? d.editMode
+        doubleTapLock = (try? c.decode(Bool.self, forKey: .doubleTapLock)) ?? d.doubleTapLock
+        transcription = (try? c.decode(TranscriptionSource.self, forKey: .transcription)) ?? d.transcription
+        transcriptionModel = (try? c.decode(String.self, forKey: .transcriptionModel)) ?? d.transcriptionModel
+    }
+
+    public func providerConfig(apiKey: String) -> ProviderConfig {
+        ProviderConfig(kind: aiProvider, baseURL: aiBaseURL, model: aiModel,
+                       transcriptionModel: transcriptionModel, apiKey: apiKey)
     }
 }
 
@@ -81,10 +144,12 @@ public struct HistoryEntry: Codable, Equatable, Sendable {
     public var date: Date
     public var text: String
     public var appName: String?
-    public init(date: Date = Date(), text: String, appName: String? = nil) {
+    public var style: WritingStyle?
+    public init(date: Date = Date(), text: String, appName: String? = nil, style: WritingStyle? = nil) {
         self.date = date
         self.text = text
         self.appName = appName
+        self.style = style
     }
 }
 
