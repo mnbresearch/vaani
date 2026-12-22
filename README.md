@@ -23,7 +23,7 @@ Add your own Grok (or any OpenAI-compatible) API key to unlock AI styles: Gen Z,
 ## What it does
 
 1. Hold **Right Option** (you can change the key).
-2. Talk. A small pill at the bottom of the screen shows it's listening.
+2. Talk. A black island grows out of the notch (or the top of the screen) to show it's listening.
 3. Let go. Vaani cleans up what you said and pastes it into the app you're in: Mail, Slack, Notes, a browser, a code editor or a terminal.
 
 ## Lives in the notch
@@ -155,7 +155,9 @@ On the test Mac, text was ready about 0.15–0.3 seconds after the audio ended.
 
 ## Install
 
-Vaani is built from source for now. You need macOS 14 or later and Apple's Command Line Tools or Xcode. For the newer, more accurate engine you need macOS 26 and its SDK.
+**Download:** get `Vaani.zip` from the [latest release](https://github.com/mnbresearch/vaani/releases/latest), unzip it and move Vaani to Applications. The build is for Apple silicon. Vaani isn't notarised by Apple yet, so macOS blocks the first launch: open System Settings → Privacy & Security, scroll down and click **Open Anyway**. A setup window then walks you through the permissions and gives you a box to practise in.
+
+**Build from source:** you need macOS 14 or later and Apple's Command Line Tools or Xcode. For the newer, more accurate engine you need macOS 26 and its SDK.
 
 ```bash
 git clone https://github.com/mnbresearch/vaani.git
@@ -165,7 +167,7 @@ cp -R dist/Vaani.app ~/Applications/
 open ~/Applications/Vaani.app
 ```
 
-On first launch, macOS asks for two permissions. Vaani can't work without either:
+On first launch, the setup window asks for two permissions. Vaani can't work without either:
 
 - **Microphone**, to hear you. Vaani only records while the key is held.
 - **Accessibility**, to notice the trigger key and paste the text. Turn Vaani on in System Settings → Privacy & Security → Accessibility.

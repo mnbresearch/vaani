@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2026-12-22)
+
+- Setup window on first launch: checks for the microphone, Accessibility and the speech model, with buttons to fix each, and a box to practise a dictation in. Reopen it from the menu with Setup & practice.
+- Downloadable build: `Vaani.zip` is attached to each GitHub release (Apple silicon, not notarised yet; see Install).
+- `Vaani setup-demo` command-line mode for screenshots.
+
 ## 0.3.0 (2026-12-22)
 
 - Auto style: Vaani decides between clean text, a list, an email or a chart from what you said and the app you're in.
