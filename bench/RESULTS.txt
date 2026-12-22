@@ -1,0 +1,39 @@
+1x [en-US] Please send the signed contract to the legal team before noon.
+     -> Please send a signed contract to the legal team before noon
+ok [en-US] Our revenue grew twelve percent compared with the same quarter last year.
+     -> Our revenue grew 12% compared with the same quarter last year
+ok [en-US] Can we move tomorrow's meeting to three in the afternoon?
+     -> Can we move tomorrow's meeting to three in the afternoon?
+ok [en-US] The new feature lets users export their data as a spreadsheet.
+     -> The new feature lets users export their data as a spreadsheet
+1x [en-US] I reviewed the pull request and left two comments on the database migration.
+     -> I reviewed the pool request and left two comments on the database migration
+ok [en-US] Remember to book the flight and the hotel for the conference in March.
+     -> Remember to book the flight and the hotel for the conference in March
+ok [en-US] The battery lasts all day, but charging takes almost two hours.
+     -> The battery lasts all day, but charging takes almost 2 hours
+ok [en-US] Thanks for your patience while we fix the login problem.
+     -> Thanks for your patience while we fix the login problem
+ok [en-IN] Please share the GST return with the client by tomorrow evening.
+     -> Please share the GST return with the client by tomorrow evening
+ok [en-IN] The audit team will visit the Gurgaon office on Thursday morning.
+     -> The audit team will visit the Gurgaon office on Thursday morning
+ok [en-IN] Kindly confirm the payment once the invoice has been approved.
+     -> Kindly confirm the payment once the invoice has been approved
+2x [en-IN] We are hiring two software engineers for our Bangalore team.
+     -> We Are hiring to software engineer for our Bangalore team
+ok [en-IN] The train to Jaipur leaves at seven thirty from New Delhi station.
+     -> The train to Jaipur leaves at 7:30 from New Delhi station
+2x [hi-IN] मैं आज ऑफिस देर से आऊंगी।
+     -> में आज ऑफिस देर से आऊँगी
+4x [hi-IN] कल सुबह दस बजे टीम की मीटिंग है।
+     -> 10 AM बजे की मीटिंग
+4x [hi-IN] कृपया यह फाइल शाम तक भेज दीजिए।
+     -> कृपया यह ShaamTak भेज दीजिए
+3x [hi-IN] हमारी कंपनी नए ग्राहकों के लिए एक ऐप बना रही है।
+     -> कंपनी नए ग्राहकों के लिए एक बना रही है
+
+locale  sentences  words  word error rate
+en-US           8     91    2.2%
+en-IN           5     54    3.7%
+hi-IN           4     32   40.6%
