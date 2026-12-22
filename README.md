@@ -61,6 +61,7 @@ Pick a style from the menu bar, or give each app its own (Mail → Professional,
 
 | Style | You say | Vaani types |
 |---|---|---|
+| 🪄 **Auto** | anything | Vaani decides: clean text, a list, an email, or a chart, based on what you said and the app you're in |
 | 🎙️ **Exact** (default, on-device) | "um so the report is ready please review it by friday" | So the report is ready. Please review it by Friday. |
 | ✨ **Clean** | fixes grammar, spelling and false starts | |
 | 👔 **Professional** | "tell rahul the deck's late cuz design is stuck" | Hi Rahul, the deck will be delayed because the design work is still in progress. |
@@ -71,11 +72,30 @@ Pick a style from the menu bar, or give each app its own (Mail → Professional,
 | • **Bullet points** | a ramble becomes a tidy list | |
 | ✉️ **Email** | greeting, short paragraphs, sign-off | |
 | 🤖 **AI prompt** | a clear, structured prompt for ChatGPT, Claude or a coding agent | |
-| 🔀 **Flowchart** | describe a process out loud | Mermaid code, plus a live diagram window |
+| 📊 **Diagram & chart** | describe a process, numbers, a plan or ideas | the right chart (see below) with a live preview |
 
 The example outputs above show the kind of result each style aims for. Actual wording depends on the model.
 
-### 🔀 Speak a flowchart
+### 📊 Speak a chart
+
+Vaani picks the chart from what you describe, or you can name one ("make a pie chart of…"):
+
+| You describe | You get |
+|---|---|
+| A process, workflow or decision | Flowchart |
+| Shares of a whole ("45% Instagram, 30% YouTube…") | Pie chart |
+| Values to compare ("signups were 120 in Jan, 210 in Feb…") | Bar chart |
+| Events in order | Timeline |
+| A plan with dates | Gantt chart |
+| Who sends what to whom | Sequence diagram |
+| Ideas around one topic | Mind map |
+| Stages something moves through | State diagram |
+
+It only uses numbers and steps you actually said; it's told never to invent values. The preview uses your font and theme, can switch to a hand-drawn look, and saves SVG.
+
+<p align="center"><img src="docs/chart-pie.jpg" width="420" alt="A pie chart of marketing spend drawn by Vaani in the Avenir Next font with the saffron-to-violet Vaani theme."></p>
+
+#### Example: a flowchart
 
 Say *"When an invoice comes in we check if it's approved. If yes we pay the vendor and record it in the ledger, otherwise we send it back."* Vaani types the Mermaid code (it works in GitHub, Notion, Obsidian and GitLab) and opens a preview you can save as SVG:
 
@@ -86,6 +106,14 @@ flowchart TD
   B -->|No| D["Send back to team"]
   C --> E["Record in ledger"]
 ```
+
+### 🔤 Fonts and looks
+
+Settings → **Look**:
+
+- **Text Vaani types:** keep each app's own font (the default), or pick one: SF Pro Rounded, New York, Avenir Next, Futura, Charter, Iowan Old Style, Didot, American Typewriter or any font installed on your Mac, at any size. It's applied where the app accepts styled text (Notes, Mail, Pages, TextEdit, Google Docs and other web editors). Terminals and plain chat boxes keep their own font, since they can't show any other.
+- **Notch island:** choose its font.
+- **Diagrams:** font, theme (Vaani saffron-and-violet, Classic, Dark, Forest, Neutral) and a hand-drawn look.
 
 ### ✏️ Edit Mode
 

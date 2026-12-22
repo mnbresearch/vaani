@@ -43,6 +43,29 @@ import Testing
     #expect(AIPrompt.isMermaid("flowchart TD\nA-->B") && !AIPrompt.isMermaid("just words"))
 }
 
+@Test func recognisesEveryChartType() {
+    let cases = [("pie title Revenue\n\"A\" : 60", "Pie chart"), ("timeline\n2024 : Launch", "Timeline"),
+                 ("gantt\ndateFormat YYYY-MM-DD", "Gantt chart"), ("sequenceDiagram\nA->>B: hi", "Sequence diagram"),
+                 ("mindmap\n  root((Vaani))", "Mind map"), ("xychart-beta\nbar [1,2]", "Bar chart"),
+                 ("stateDiagram-v2\n[*] --> A", "State diagram"), ("graph LR\nA-->B", "Flowchart")]
+    for (code, kind) in cases {
+        #expect(AIPrompt.isMermaid(code))
+        #expect(AIPrompt.diagramKind(code) == kind)
+    }
+    // Words that merely start like a keyword are not diagrams.
+    #expect(!AIPrompt.isMermaid("pies are great") && !AIPrompt.isMermaid("Timeline is tight this week"))
+    #expect(AIPrompt.diagramKind("hello") == nil)
+}
+
+@Test func autoStyleKeepsPlainTextAndCleansDiagrams() {
+    #expect(AIPrompt.sanitize("We should ship the pie chart feature on Friday.", style: .auto) == "We should ship the pie chart feature on Friday.")
+    #expect(AIPrompt.sanitize("```mermaid\npie title Spend\n\"Ads\" : 40\n```", style: .auto) == "pie title Spend\n\"Ads\" : 40")
+    #expect(AIPrompt.sanitize("Here's your chart:\nxychart-beta\nbar [1]", style: .flowchart) == "xychart-beta\nbar [1]")
+    let sys = AIPrompt.system(style: .auto, vocabulary: [], customInstructions: "")
+    #expect(sys.contains("when unsure, write clean text") && sys.contains("pie"))
+    #expect(AIPrompt.user(transcript: "x", context: nil, appName: "Mail").hasPrefix("<app>Mail</app>"))
+}
+
 // MARK: response parsing
 
 @Test func parsesResponsesAndChatCompletions() {
@@ -187,4 +210,15 @@ private func stubbedSession() -> URLSession {
     #expect(try JSONDecoder().decode(Preferences.self, from: data).appStyles == p.appStyles)
     let v1 = try JSONDecoder().decode(Preferences.self, from: Data(#"{"triggerKey":"fn","style":"notAStyle"}"#.utf8))
     #expect(v1.triggerKey == .fn && v1.style == .exact && v1.transcription == .onDevice && v1.editMode)
+}
+
+@Test func fontsAreSafeInCSSAndHTML() {
+    #expect(Typography.cssStack("system-rounded").hasPrefix("ui-rounded"))
+    #expect(Typography.cssStack("Futura") == "'Futura', -apple-system, sans-serif")
+    #expect(!Typography.cssStack("x'; } body { color: red").contains("'; }"))
+    let h = Typography.html("a < b & \"c\"\nnext", fontID: "Avenir Next", size: 16)
+    #expect(h.contains("a &lt; b &amp; &quot;c&quot;<br>next") && h.contains("font-size: 16px") && h.contains("'Avenir Next'"))
+    #expect(Typography.label(for: "system-serif") == "New York" && Typography.label(for: "Zapfino") == "Zapfino")
+    let p = try! JSONDecoder().decode(Preferences.self, from: Data(#"{"diagramTheme":"dark"}"#.utf8))
+    #expect(p.diagramTheme == .dark && p.pasteFont == "" && p.islandFont == "system-rounded")
 }

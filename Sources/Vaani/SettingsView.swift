@@ -52,6 +52,7 @@ struct SettingsView: View {
             general.tabItem { Label("General", systemImage: "gearshape") }
             stylesTab.tabItem { Label("Styles", systemImage: "wand.and.stars") }
             ai.tabItem { Label("AI", systemImage: "sparkles") }
+            lookTab.tabItem { Label("Look", systemImage: "textformat") }
             words.tabItem { Label("Words", systemImage: "character.book.closed") }
             snippets.tabItem { Label("Snippets", systemImage: "text.badge.plus") }
             help.tabItem { Label("Commands", systemImage: "mic") }
@@ -143,6 +144,54 @@ struct SettingsView: View {
             return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
         }
         return id
+    }
+
+    // MARK: look
+
+    private var lookTab: some View {
+        Form {
+            Section("Text Vaani types") {
+                fontPicker("Font", selection: $store.settings.pasteFont, allowAppDefault: true)
+                if !store.settings.pasteFont.isEmpty {
+                    HStack {
+                        Text("Size")
+                        Slider(value: $store.settings.pasteFontSize, in: 10...32, step: 1)
+                        Text("\(Int(store.settings.pasteFontSize)) pt").monospacedDigit().frame(width: 44)
+                    }
+                    Text("The quick brown fox jumps over the lazy dog. नमस्ते!")
+                        .font(Font(Fonts.font(store.settings.pasteFont, size: CGFloat(store.settings.pasteFontSize))))
+                        .lineLimit(2)
+                    Text("Used where the app accepts styled text: Notes, Mail, Pages, TextEdit and web editors such as Google Docs. Plain fields like terminals and most chat boxes keep their own font.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Section("Notch island") {
+                fontPicker("Font", selection: $store.settings.islandFont, allowAppDefault: false)
+                Button("Preview the island") { NotificationCenter.default.post(name: .vaaniPreviewIsland, object: nil) }
+            }
+            Section("Diagrams and charts") {
+                fontPicker("Font", selection: $store.settings.diagramFont, allowAppDefault: false)
+                Picker("Theme", selection: $store.settings.diagramTheme) {
+                    ForEach(DiagramTheme.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Toggle("Hand-drawn look", isOn: $store.settings.diagramHandDrawn)
+                Button("Preview a sample chart") { NotificationCenter.default.post(name: .vaaniPreviewDiagram, object: nil) }
+            }
+        }
+    }
+
+    /// Curated fonts first, each shown in its own face, then every installed family.
+    private func fontPicker(_ title: String, selection: Binding<String>, allowAppDefault: Bool) -> some View {
+        Picker(title, selection: selection) {
+            if allowAppDefault { Text("Keep the app's own font").tag("") }
+            ForEach(Typography.curated) { c in
+                Text(c.label).font(Font(Fonts.font(c.id, size: 13))).tag(c.id)
+            }
+            Divider()
+            ForEach(Fonts.installedFamilies.filter { f in !Typography.curated.contains { $0.id == f } }, id: \.self) { f in
+                Text(f).tag(f)
+            }
+        }
     }
 
     // MARK: AI
@@ -294,4 +343,9 @@ struct SettingsView: View {
     private func row(_ a: String, _ b: String) -> some View {
         GridRow { Text("“\(a)”").bold(); Text(b).foregroundStyle(.secondary) }
     }
+}
+
+extension Notification.Name {
+    static let vaaniPreviewIsland = Notification.Name("vaani.preview.island")
+    static let vaaniPreviewDiagram = Notification.Name("vaani.preview.diagram")
 }

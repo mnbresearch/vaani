@@ -63,6 +63,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.readKey = { Keychain.read(account: $0.rawValue) }
         store.writeKey = { key, kind in Keychain.write(key, account: kind.rawValue) }
         engine.cloudClient = settings.transcription == .cloud ? aiClient : nil
+        applyLook(settings)
+
+        NotificationCenter.default.addObserver(forName: .vaaniPreviewIsland, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.overlay.show(.listening("Listening · \(self?.settings.style.emoji ?? "") \(self?.settings.style.label ?? "")"))
+                self?.overlay.hide(after: 3)
+            }
+        }
+        NotificationCenter.default.addObserver(forName: .vaaniPreviewDiagram, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { FlowchartWindow.shared.show(FlowchartWindow.sample) }
+        }
 
         Task { await startUp() }
     }
@@ -121,7 +132,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { await prepareEngine() }
         }
         if !s.keepHistory { history.clear(); saveHistory() }
+        applyLook(s)
         refreshIcon()
+    }
+
+    private func applyLook(_ s: Preferences) {
+        overlay.fontID = s.islandFont
+        FlowchartWindow.shared.look = .init(theme: s.diagramTheme, fontID: s.diagramFont, handDrawn: s.diagramHandDrawn)
     }
 
     // MARK: key handling
@@ -249,7 +266,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     out = try await client.complete(
                         system: AIPrompt.system(style: style, vocabulary: settings.vocabulary,
                                                 customInstructions: settings.customInstructions),
-                        user: AIPrompt.user(transcript: spoken, context: context))
+                        user: AIPrompt.user(transcript: spoken, context: context, appName: targetApp?.localizedName))
                 }
                 phase = .ready
                 let clean = AIPrompt.sanitize(out, style: style)
@@ -272,15 +289,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// block styles (lists, emails, diagrams) don't.
     private func withSpacing(_ text: String, style: WritingStyle) -> String {
         let block: Set<WritingStyle> = [.bullets, .email, .prompt, .flowchart]
-        return block.contains(style) || !settings.processing.trailingSpace ? text : text + " "
+        let multiline = text.contains("\n")
+        return block.contains(style) || multiline || !settings.processing.trailingSpace ? text : text + " "
     }
 
     private func deliver(_ text: String, style: WritingStyle) {
         if let note = aiNote { overlay.show(.message(note)) } else { overlay.hide() }
         // Make sure the paste lands where the user was typing.
         if let app = targetApp, app != NSWorkspace.shared.frontmostApplication { app.activate() }
-        TextInserter.insert(text, restoreClipboard: settings.restoreClipboard)
-        if style == .flowchart, AIPrompt.isMermaid(text) {
+        let diagram = AIPrompt.isMermaid(text)
+        // Diagram code is pasted plain; everything else in the chosen font, if any.
+        TextInserter.insert(text, restoreClipboard: settings.restoreClipboard,
+                            fontID: diagram ? "" : settings.pasteFont, size: settings.pasteFontSize)
+        if diagram, style == .flowchart || style == .auto {
             lastFlowchart = text
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { FlowchartWindow.shared.show(text) }
         }
@@ -347,7 +368,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         styleItem.submenu = styles
         menu.addItem(styleItem)
         if let fc = lastFlowchart, !fc.isEmpty {
-            menu.addItem(item("Show last flowchart", #selector(showFlowchart)))
+            menu.addItem(item("Show last \((AIPrompt.diagramKind(fc) ?? "diagram").lowercased())", #selector(showFlowchart)))
         }
 
         let recent = NSMenuItem(title: "Recent dictations", action: nil, keyEquivalent: "")

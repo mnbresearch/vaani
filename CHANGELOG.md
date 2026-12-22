@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-22)
+
+- Auto style: Vaani decides between clean text, a list, an email or a chart from what you said and the app you're in.
+- Diagram & chart style now makes pie, bar, timeline, Gantt, sequence, mind map and state diagrams, not just flowcharts; diagrams fill the preview window.
+- Fonts: type in a chosen font (rich text and HTML on the clipboard) in apps that accept styled text; choose the notch island's font.
+- Diagram looks: Vaani, Classic, Dark, Forest and Neutral themes, your font, optional hand-drawn style.
+
 ## 0.2.0 (2026-12-22)
 
 - Notch indicator: a black island grows out of the MacBook notch with a gradient sound meter, status, and style or hint underneath; it hangs from the top centre on screens without a notch.

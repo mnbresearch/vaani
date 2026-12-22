@@ -4,13 +4,14 @@ import Foundation
 /// every other style sends the transcript (text only) to the AI provider the
 /// user configured.
 public enum WritingStyle: String, Codable, CaseIterable, Sendable, Identifiable {
-    case exact, clean, professional, friendly, genZ, hinglish, english, bullets, email, prompt, flowchart
+    case exact, auto, clean, professional, friendly, genZ, hinglish, english, bullets, email, prompt, flowchart
 
     public var id: String { rawValue }
 
     public var label: String {
         switch self {
         case .exact: return "Exact (on-device only)"
+        case .auto: return "Auto (Vaani decides)"
         case .clean: return "Clean"
         case .professional: return "Professional"
         case .friendly: return "Friendly"
@@ -20,13 +21,14 @@ public enum WritingStyle: String, Codable, CaseIterable, Sendable, Identifiable 
         case .bullets: return "Bullet points"
         case .email: return "Email"
         case .prompt: return "AI prompt"
-        case .flowchart: return "Flowchart"
+        case .flowchart: return "Diagram & chart"
         }
     }
 
     public var emoji: String {
         switch self {
         case .exact: return "🎙️"
+        case .auto: return "🪄"
         case .clean: return "✨"
         case .professional: return "👔"
         case .friendly: return "😊"
@@ -36,7 +38,7 @@ public enum WritingStyle: String, Codable, CaseIterable, Sendable, Identifiable 
         case .bullets: return "•"
         case .email: return "✉️"
         case .prompt: return "🤖"
-        case .flowchart: return "🔀"
+        case .flowchart: return "📊"
         }
     }
 
@@ -46,6 +48,7 @@ public enum WritingStyle: String, Codable, CaseIterable, Sendable, Identifiable 
     public var blurb: String {
         switch self {
         case .exact: return "Your words as spoken, with fillers removed. Nothing leaves the Mac."
+        case .auto: return "Reads what you said and the app you're in, then picks: clean text, a list, an email, or a workflow, timeline, pie chart or mind map."
         case .clean: return "Fixes grammar, spelling and punctuation. Keeps your words and tone."
         case .professional: return "Clear and polished, for work email and documents."
         case .friendly: return "Warm and relaxed, for chat."
@@ -55,7 +58,7 @@ public enum WritingStyle: String, Codable, CaseIterable, Sendable, Identifiable 
         case .bullets: return "Turns what you said into a tidy bulleted list."
         case .email: return "A complete email with greeting, paragraphs and sign-off."
         case .prompt: return "A clear, structured prompt for ChatGPT, Claude or a coding agent."
-        case .flowchart: return "Describe a process; get a Mermaid flowchart and a live preview."
+        case .flowchart: return "Describe a process, numbers, a plan or ideas; get the right chart (flowchart, pie, bar, timeline, Gantt, mind map, sequence…) with a live preview."
         }
     }
 
@@ -85,13 +88,41 @@ public enum WritingStyle: String, Codable, CaseIterable, Sendable, Identifiable 
         case .prompt:
             return "Turn it into a clear, well-structured prompt for an AI assistant or coding agent: state the goal first, then context, constraints and the expected output, using short sections or bullets where helpful. Keep every requirement the speaker gave and add none."
         case .flowchart:
+            return "Turn it into ONE Mermaid diagram. " + Self.diagramGuide
+        case .auto:
             return """
-            The speaker is describing a process. Output ONLY Mermaid flowchart code, starting with "flowchart TD". \
-            Use short node labels in double quotes, e.g. A["Receive invoice"] --> B{"Approved?"}. Use {} for decisions \
-            with labelled edges like -->|Yes|. Include only steps the speaker described. No code fences, no explanation.
+            Decide what form the speaker needs, then produce it:
+            - A process, workflow, decision or steps with branches -> ONE Mermaid diagram (see below).
+            - Numbers that are shares of a whole, values to compare, events over time, a schedule with dates, \
+            a conversation between parties, or a brainstorm of related ideas -> ONE Mermaid diagram (see below).
+            - Several separate items or tasks -> a bulleted list with "- ".
+            - A message to someone in an email app, or that opens with a greeting and asks something -> a complete email \
+            with greeting, short paragraphs and sign-off (no subject line, no invented names).
+            - Anything else -> the same words, cleaned up: fix spelling, grammar and punctuation, keep the speaker's tone and language.
+            If the speaker explicitly asks for a form ("make a pie chart", "as bullets", "write an email"), use that form.
+            Only make a diagram when the speaker clearly described something diagram-shaped; when unsure, write clean text.
+            Diagram rules: \(Self.diagramGuide)
             """
         }
     }
+}
+
+extension WritingStyle {
+    /// Which Mermaid diagram fits which kind of content, and the syntax rules
+    /// that keep it renderable.
+    static let diagramGuide = """
+    Pick the type that fits the content, unless the speaker named one:
+    process / workflow / decisions -> "flowchart TD" (nodes like A["Receive invoice"] --> B{"Approved?"}, edges -->|Yes|);
+    shares of a whole or percentages -> "pie" (pie title X, then "Label" : number);
+    comparing values across categories -> "xychart-beta" (title, x-axis [a, b], y-axis "Unit", bar [1, 2]);
+    events in order over time -> "timeline" (title, then "period : event");
+    a plan with dates or durations -> "gantt" (dateFormat YYYY-MM-DD, sections, tasks);
+    messages between people or systems -> "sequenceDiagram" (A->>B: text);
+    ideas around one topic -> "mindmap" (root((Topic)) with indented children);
+    states something moves through -> "stateDiagram-v2".
+    Output ONLY the Mermaid code, starting with the diagram keyword. Quote labels that contain punctuation. \
+    Use only facts and numbers the speaker said; never invent values, dates or steps. No code fences, no explanation.
+    """
 }
 
 /// Builds requests for the AI provider and cleans up what comes back.
@@ -119,8 +150,9 @@ public enum AIPrompt {
         return s
     }
 
-    public static func user(transcript: String, context: String?) -> String {
+    public static func user(transcript: String, context: String?, appName: String? = nil) -> String {
         var u = ""
+        if let appName, !appName.isEmpty { u += "<app>\(appName)</app>\n" }
         if let context, !context.isEmpty {
             u += "<context>\nText already in the field the user is typing into. Use it only to spell names and terms correctly and to match the conversation; do not repeat it.\n\(context)\n</context>\n\n"
         }
@@ -162,14 +194,41 @@ public enum AIPrompt {
             let inner = t.dropFirst().dropLast()
             if !inner.contains(open) && !inner.contains(close) { t = String(inner) }
         }
-        if style == .flowchart, let r = t.range(of: #"(flowchart|graph)\s+(TD|TB|LR|RL|BT)"#, options: .regularExpression) {
+        // In the chart style, drop any chatter before the diagram keyword.
+        if style == .flowchart, let r = t.range(of: "(?m)^" + diagramHeader, options: .regularExpression) {
             t = String(t[r.lowerBound...])
         }
         return t
     }
 
-    /// True if the text looks like Mermaid flowchart code.
+    /// The keywords that start a Mermaid diagram Vaani can preview.
+    static let diagramHeader = #"(?:(?:flowchart|graph)\s+(?:TD|TB|LR|RL|BT)\b|sequenceDiagram\b|mindmap\b|timeline\b|pie\b|gantt\b|xychart(?:-beta)?\b|quadrantChart\b|stateDiagram(?:-v2)?\b|journey\b|classDiagram\b|erDiagram\b)"#
+
+    /// True if the text is Mermaid diagram code (it starts with a diagram keyword).
     public static func isMermaid(_ text: String) -> Bool {
-        text.range(of: #"^\s*(flowchart|graph)\s+(TD|TB|LR|RL|BT)\b"#, options: .regularExpression) != nil
+        // Real diagrams are always several lines; a sentence that starts with "timeline" is not one.
+        text.trimmingCharacters(in: .whitespacesAndNewlines).contains("\n")
+            && text.range(of: #"^\s*"# + diagramHeader, options: .regularExpression) != nil
+    }
+
+    /// The diagram type, for labels like "Pie chart".
+    public static func diagramKind(_ text: String) -> String? {
+        guard isMermaid(text), let first = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(separator: "\n").first?.split(separator: " ").first else { return nil }
+        switch first.lowercased() {
+        case "flowchart", "graph": return "Flowchart"
+        case "sequencediagram": return "Sequence diagram"
+        case "mindmap": return "Mind map"
+        case "timeline": return "Timeline"
+        case "pie": return "Pie chart"
+        case "gantt": return "Gantt chart"
+        case "xychart-beta", "xychart": return "Bar chart"
+        case "quadrantchart": return "Quadrant chart"
+        case "statediagram-v2", "statediagram": return "State diagram"
+        case "journey": return "Journey"
+        case "classdiagram": return "Class diagram"
+        case "erdiagram": return "ER diagram"
+        default: return "Diagram"
+        }
     }
 }

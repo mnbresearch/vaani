@@ -85,6 +85,17 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var transcription: TranscriptionSource = .onDevice
     public var transcriptionModel = ""
 
+    // Fonts and looks
+    /// Font for the text Vaani types. "" keeps the app's own font (plain paste).
+    public var pasteFont = ""
+    public var pasteFontSize: Double = 15
+    /// Font for the notch island.
+    public var islandFont = "system-rounded"
+    /// Font, theme and look for diagram previews.
+    public var diagramFont = "system-rounded"
+    public var diagramTheme: DiagramTheme = .vaani
+    public var diagramHandDrawn = false
+
     public init() {}
 
     /// The style for the app the user is typing in.
@@ -130,6 +141,12 @@ public struct Preferences: Codable, Equatable, Sendable {
         doubleTapLock = (try? c.decode(Bool.self, forKey: .doubleTapLock)) ?? d.doubleTapLock
         transcription = (try? c.decode(TranscriptionSource.self, forKey: .transcription)) ?? d.transcription
         transcriptionModel = (try? c.decode(String.self, forKey: .transcriptionModel)) ?? d.transcriptionModel
+        pasteFont = (try? c.decode(String.self, forKey: .pasteFont)) ?? d.pasteFont
+        pasteFontSize = (try? c.decode(Double.self, forKey: .pasteFontSize)) ?? d.pasteFontSize
+        islandFont = (try? c.decode(String.self, forKey: .islandFont)) ?? d.islandFont
+        diagramFont = (try? c.decode(String.self, forKey: .diagramFont)) ?? d.diagramFont
+        diagramTheme = (try? c.decode(DiagramTheme.self, forKey: .diagramTheme)) ?? d.diagramTheme
+        diagramHandDrawn = (try? c.decode(Bool.self, forKey: .diagramHandDrawn)) ?? d.diagramHandDrawn
     }
 
     public func providerConfig(apiKey: String) -> ProviderConfig {

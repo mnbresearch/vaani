@@ -5,7 +5,7 @@ import VaaniCore
 // Command-line modes, for testing without the microphone:
 //   Vaani transcribe <audio file> [locale] [--style genZ] [--provider xai|openAICompatible]
 //                    [--base URL] [--model ID] [--cloud-stt]
-//   Vaani flowchart-page < mermaid.txt      (prints the preview page's HTML)
+//   Vaani flowchart-page [--theme vaani|classic|dark|forest|neutral] [--font ID] [--hand-drawn] < code.txt
 // The API key comes from the VAANI_API_KEY environment variable, never an argument.
 let args = CommandLine.arguments
 
@@ -41,7 +41,9 @@ if args.count >= 2, args[1] == "island-demo" {
 
 if args.count >= 2, args[1] == "flowchart-page" {
     let code = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
-    print(MainActor.assumeIsolated { FlowchartWindow.page(for: code) })
+    let look = FlowchartWindow.Look(theme: DiagramTheme(rawValue: option("--theme") ?? "vaani") ?? .vaani,
+                                    fontID: option("--font") ?? "system-rounded", handDrawn: args.contains("--hand-drawn"))
+    print(MainActor.assumeIsolated { FlowchartWindow.page(for: code, look: look) })
     exit(0)
 }
 

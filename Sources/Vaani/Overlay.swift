@@ -71,6 +71,9 @@ final class Overlay {
 
     func setLevel(_ level: Float) { island.level = CGFloat(level) }
 
+    /// The island's font, a `Typography` id.
+    var fontID: String = "system-rounded" { didSet { island.fontID = fontID } }
+
     func hide(after seconds: Double = 0) {
         hideWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.collapse() }
@@ -151,8 +154,9 @@ private final class IslandView: NSView {
     private static let pink = NSColor(red: 0.98, green: 0.36, blue: 0.55, alpha: 1)
     private static let violet = NSColor(red: 0.55, green: 0.42, blue: 1.00, alpha: 1)
 
-    private let captionFont = NSFont.systemFont(ofSize: 12.5, weight: .medium)
-    private let wingFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
+    var fontID = "system-rounded" { didSet { needsDisplay = true } }
+    private var captionFont: NSFont { Fonts.font(fontID, size: 12.5, weight: .medium) }
+    private var wingFont: NSFont { Fonts.font(fontID, size: 12, weight: .semibold) }
 
     override var isFlipped: Bool { true }
 
