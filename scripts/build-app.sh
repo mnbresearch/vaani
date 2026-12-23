@@ -16,6 +16,12 @@ ICONSET=$(mktemp -d)/Vaani.iconset; mkdir -p "$ICONSET"
 swift scripts/make-icon.swift "$ICONSET"
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Vaani.icns"
 
+# Sign with a fixed certificate when this Mac has one, so macOS keeps the
+# Microphone and Accessibility permissions across rebuilds. Ad-hoc ("-")
+# otherwise. SIGN_ID overrides both.
+if [ -z "${SIGN_ID:-}" ] && security find-certificate -c "MNB Research Vaani Local Signing" >/dev/null 2>&1; then
+  SIGN_ID="MNB Research Vaani Local Signing"
+fi
 codesign --force --options runtime --entitlements Resources/Vaani.entitlements \
   --sign "${SIGN_ID:--}" "$APP"
 codesign --verify --strict "$APP"

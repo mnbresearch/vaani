@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - Fix: paste (⌘V), copy, cut, select all and undo did nothing in Settings text boxes, including the API key box. A menu-bar app has no main menu, and macOS routes those shortcuts through one; Vaani now installs a hidden Edit menu.
+- Builds are signed with a fixed certificate when one is available, so macOS keeps Microphone and Accessibility permissions across updates.
 
 ## 0.4.0 (2026-12-22)
 
