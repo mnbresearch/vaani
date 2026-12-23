@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix: paste (⌘V), copy, cut, select all and undo did nothing in Settings text boxes, including the API key box. A menu-bar app has no main menu, and macOS routes those shortcuts through one; Vaani now installs a hidden Edit menu.
+
 ## 0.4.0 (2026-12-22)
 
 - Setup window on first launch: checks for the microphone, Accessibility and the speech model, with buttons to fix each, and a box to practise a dictation in. Reopen it from the menu with Setup & practice.
