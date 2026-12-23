@@ -67,7 +67,11 @@ public enum AIError: LocalizedError, Equatable {
         case .missingKey: return "Add an API key in Vaani Settings → AI."
         case .http(let code, let msg):
             switch code {
-            case 401, 403: return "The API key was rejected (\(code)). Check it in Vaani Settings → AI."
+            case 401: return "The API key was rejected (401)\(msg.isEmpty ? "" : ": \(msg)"). Check you copied the whole key into Vaani Settings → AI."
+            case 403:
+                // The key is recognised but not allowed to do this. With xAI that is
+                // most often a team with no credits, or a key limited to other models.
+                return "The provider refused the request (403)\(msg.isEmpty ? "" : ": \(msg)"). The key works, but the account may have no credits yet or no access to this model."
             case 429: return "The AI provider is rate-limiting or out of credit (429)."
             default: return "The AI provider returned \(code)\(msg.isEmpty ? "" : ": \(msg)")"
             }
